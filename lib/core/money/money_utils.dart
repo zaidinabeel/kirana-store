@@ -123,11 +123,12 @@ class MoneyUtils {
     Decimal totalIgst = Decimal.zero;
 
     for (final item in items) {
-      final lineSubtotal = computeLineTotal(
-        rate: item.rate,
-        qty: item.qty,
-        discount: item.discount,
-      );
+      final lineSubtotal = item.fixedTotal ??
+          computeLineTotal(
+            rate: item.rate,
+            qty: item.qty,
+            discount: item.discount,
+          );
       subtotal += lineSubtotal;
 
       final gst = computeLineGst(
@@ -170,11 +171,15 @@ class LineItemInput {
   final Decimal gstRate;
   final Decimal discount;
 
+  /// Exact line amount when sold by rupee amount ("₹50 की चीनी"); overrides rate × qty.
+  final Decimal? fixedTotal;
+
   LineItemInput({
     required this.rate,
     required this.qty,
     required this.gstRate,
     Decimal? discount,
+    this.fixedTotal,
   }) : discount = discount ?? Decimal.zero;
 }
 

@@ -23,8 +23,13 @@ dependencies:
   mobile_scanner: ^5.1.1
   barcode_widget: ^2.0.4
   barcode: ^2.2.8
-  share_plus: ^9.0.0
+  share_plus: ">=11.0.0 <14.0.0"
   http: ^1.2.1
+  print_bluetooth_thermal: ^1.2.3
+  permission_handler: ^12.0.1
+  file_picker: ">=10.0.0 <14.0.0"
+  sqlite3_flutter_libs: ^0.5.24
+  crypto: ^3.0.8
 
 dev_dependencies:
   flutter_test:
@@ -32,6 +37,19 @@ dev_dependencies:
   flutter_lints: ^3.0.0
   drift_dev: ^2.18.0
   build_runner: ^2.4.9
+  flutter_launcher_icons: ^0.14.4
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/icon/app_icon.png
+
+# App icon (source drawn in tool/icon/render_icon_test.dart).
+# Regenerate: dart run flutter_launcher_icons
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "assets/icon/app_icon.png"
+  adaptive_icon_background: "#1F3A5F"
+  adaptive_icon_foreground: "assets/icon/app_icon_foreground.png"
+  min_sdk_android: 21
