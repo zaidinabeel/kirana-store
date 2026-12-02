@@ -69,6 +69,7 @@ class BillingState {
         qty: item.qty,
         gstRate: item.gstRate,
         discount: item.discount,
+        fixedTotal: item.fixedAmount,
       );
     }).toList();
 
@@ -196,7 +197,7 @@ class BillingNotifier extends StateNotifier<BillingState> {
           targetRupeeAmount: rupeeAmount,
           pricePerUnit: item.rate,
         );
-        return item.copyWith(qty: derivedQty);
+        return item.copyWith(qty: derivedQty, fixedAmount: rupeeAmount);
       }
       return item;
     }).toList();

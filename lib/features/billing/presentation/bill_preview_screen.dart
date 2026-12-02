@@ -30,6 +30,7 @@ class BillPreviewScreen extends ConsumerStatefulWidget {
 class _BillPreviewScreenState extends ConsumerState<BillPreviewScreen> {
   final GlobalKey _receiptKey = GlobalKey();
   List<InvoiceItem> _items = [];
+  Map<String, String> _hindiNames = const {};
   Customer? _customer;
   bool _isLoading = true;
   bool _isVoided = false;
@@ -57,9 +58,19 @@ class _BillPreviewScreenState extends ConsumerState<BillPreviewScreen> {
       customer = await (db.select(db.customers)..where((c) => c.id.equals(widget.invoice.customerId!))).getSingleOrNull();
     }
 
+    final productIds = items.map((i) => i.productId).whereType<String>().toSet();
+    final hindiNames = <String, String>{};
+    if (productIds.isNotEmpty) {
+      final products = await (db.select(db.products)..where((p) => p.id.isIn(productIds))).get();
+      for (final p in products) {
+        if (p.nameHi != null && p.nameHi!.trim().isNotEmpty) hindiNames[p.id] = p.nameHi!;
+      }
+    }
+
     if (!mounted) return;
     setState(() {
       _items = items;
+      _hindiNames = hindiNames;
       _customer = customer;
       _isLoading = false;
     });
@@ -298,6 +309,7 @@ ${footer.isNotEmpty ? footer : 'Thank You! Visit Again'}
                         invoice: widget.invoice,
                         items: _items,
                         customer: _customer,
+                        hindiNames: _hindiNames,
                         shop: shop,
                         paperWidth: printerState.paperWidth,
                         isHindi: _isReceiptHindi,

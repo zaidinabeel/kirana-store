@@ -134,6 +134,7 @@ class _BackupSectionState extends ConsumerState<BackupSection> {
       await BackupService.restore(backup: file, db: ref.read(databaseProvider));
       // Open the restored database and rebuild every screen from it.
       ref.invalidate(databaseProvider);
+      ref.read(dataVersionProvider.notifier).state++;
       if (!mounted) return;
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute(builder: (_) => const MainNavigationShell()),

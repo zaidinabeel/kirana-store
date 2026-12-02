@@ -96,7 +96,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  const Text('🏪', style: TextStyle(fontSize: 64), textAlign: TextAlign.center),
+                  Center(child: Image.asset('assets/icon/app_icon.png', width: 96, height: 96)),
                   const SizedBox(height: 8),
                   Text(
                     hi ? 'नमस्ते! आपका स्वागत है' : 'Welcome!',

@@ -37,7 +37,10 @@ class _KhataDetailScreenState extends ConsumerState<KhataDetailScreen> {
 
   Future<void> _loadData() async {
     final notifier = ref.read(khataProvider.notifier);
-    final ledgerData = await notifier.getCustomerLedgerData(widget.customer.id);
+    final ledgerData = await notifier.getCustomerLedgerData(
+      widget.customer.id,
+      hindi: ref.read(localeProvider) == AppLanguage.hi,
+    );
 
     if (mounted) {
       setState(() {
@@ -578,7 +581,7 @@ class _KhataDetailScreenState extends ConsumerState<KhataDetailScreen> {
               alignment: Alignment.centerRight,
               padding: const EdgeInsets.only(right: 6),
               child: Text(
-                lang == AppLanguage.hi ? 'Debit(-)' : 'Debit(-)',
+                lang == AppLanguage.hi ? 'दिया (-)' : 'Debit(-)',
                 style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFFDC2626)),
               ),
             ),
@@ -589,7 +592,7 @@ class _KhataDetailScreenState extends ConsumerState<KhataDetailScreen> {
               alignment: Alignment.centerRight,
               padding: const EdgeInsets.only(right: 6),
               child: Text(
-                lang == AppLanguage.hi ? 'Credit(+)' : 'Credit(+)',
+                lang == AppLanguage.hi ? 'मिला (+)' : 'Credit(+)',
                 style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF16A34A)),
               ),
             ),

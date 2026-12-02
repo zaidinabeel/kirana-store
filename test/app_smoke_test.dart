@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kirana_store/core/db/app_database.dart';
+import 'package:kirana_store/core/db/seed_data.dart';
 import 'package:kirana_store/core/settings/shop_profile.dart';
 import 'package:kirana_store/features/dashboard/presentation/dashboard_screen.dart';
 import 'package:kirana_store/features/help/presentation/help_screen.dart';
@@ -65,7 +66,10 @@ void main() {
     await tester.tap(start);
     await _settle(tester);
 
-    // Home shows the four big tiles and Hindi tabs.
+    // Home refreshed after setup: the deleted sample bills are not counted.
+    expect(find.text('₹0.00'), findsOneWidget);
+
+    // Home shows the big tiles and Hindi tabs.
     expect(find.text('सामान स्कैन करें'), findsOneWidget);
     expect(find.text('खाता (उधार)'), findsOneWidget);
     expect(find.text('मदद'), findsOneWidget);
@@ -231,6 +235,9 @@ void main() {
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     final db = AppDatabase.inMemory();
     await db.upsertSettings({SettingKeys.onboarded: '1'});
+    // Start from an empty shop so the totals below are exact.
+    await SeedData.ensureSeeded(db);
+    await SeedData.clearSampleData(db);
 
     await tester.pumpWidget(ProviderScope(
       overrides: [databaseProvider.overrideWithValue(db)],
@@ -297,5 +304,24 @@ void main() {
     expect(find.text('अपना 4 अंक का PIN डालें'), findsNothing);
     expect(find.text('सामान स्कैन करें'), findsOneWidget);
     await tester.runAsync(() => dir.delete(recursive: true));
+  });
+
+  testWidgets('first launch with sample items: Home and Bill tab show the sample data', (tester) async {
+    await _pumpApp(tester);
+    await _settle(tester);
+    await tester.enterText(find.byType(TextFormField).first, 'Demo Store');
+    final sample = find.text('नमूना सामान के साथ सीखें');
+    final scroll = find.descendant(of: find.byType(OnboardingScreen), matching: find.byType(Scrollable)).first;
+    await tester.scrollUntilVisible(sample, 200, scrollable: scroll);
+    await tester.tap(sample);
+    final start = find.text('शुरू करें  →');
+    await tester.scrollUntilVisible(start, 200, scrollable: scroll);
+    await tester.tap(start);
+    await _settle(tester);
+
+    expect(find.text('6 बिल बने'), findsOneWidget); // today's sample bills on Home
+    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('बिल')));
+    await _settle(tester);
+    expect(find.textContaining('चीनी (खुली)'), findsWidgets); // quick loose-item buttons
   });
 }

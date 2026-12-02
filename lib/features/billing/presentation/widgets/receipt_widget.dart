@@ -10,6 +10,9 @@ class ReceiptWidget extends StatelessWidget {
   final Invoice invoice;
   final List<InvoiceItem> items;
   final Customer? customer;
+
+  /// Hindi product names by productId, used on the Hindi receipt.
+  final Map<String, String> hindiNames;
   final ShopProfile shop;
   final PaperWidth paperWidth;
   final bool isHindi;
@@ -19,6 +22,7 @@ class ReceiptWidget extends StatelessWidget {
     required this.invoice,
     required this.items,
     this.customer,
+    this.hindiNames = const {},
     required this.shop,
     this.paperWidth = PaperWidth.mm58,
     this.isHindi = false,
@@ -232,7 +236,7 @@ class ReceiptWidget extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          item.nameSnapshot,
+                          (isHindi && hindiNames[item.productId] != null) ? hindiNames[item.productId]! : item.nameSnapshot,
                           style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, height: 1.15),
                         ),
                         if (isGst && opts.showTaxDetails && item.hsnSnapshot != null && item.hsnSnapshot!.isNotEmpty)

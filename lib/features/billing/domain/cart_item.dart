@@ -15,6 +15,11 @@ class CartItem {
   final Decimal discount;
   final bool isLoose;
 
+  /// Set when a loose item was sold by rupee amount ("₹50 की चीनी"): the bill
+  /// charges exactly this, while [qty] is the weight it buys. Any later change
+  /// (copyWith) drops it, so +/- goes back to weight × rate.
+  final Decimal? fixedAmount;
+
   CartItem({
     required this.id,
     this.productId,
@@ -27,9 +32,12 @@ class CartItem {
     required this.gstRate,
     Decimal? discount,
     this.isLoose = false,
+    this.fixedAmount,
   }) : discount = discount ?? Decimal.zero;
 
-  Decimal get lineTotal => MoneyUtils.computeLineTotal(
+  Decimal get lineTotal =>
+      fixedAmount ??
+      MoneyUtils.computeLineTotal(
         rate: rate,
         qty: qty,
         discount: discount,
@@ -54,8 +62,10 @@ class CartItem {
     Decimal? gstRate,
     Decimal? discount,
     bool? isLoose,
+    Decimal? fixedAmount,
   }) {
     return CartItem(
+      fixedAmount: fixedAmount,
       id: id ?? this.id,
       productId: productId ?? this.productId,
       nameSnapshotEn: nameSnapshotEn ?? this.nameSnapshotEn,

@@ -28,6 +28,10 @@ class _KeypadDialogState extends State<KeypadDialog> {
   bool _isRupeeMode = false;
   String _inputBuffer = '';
 
+  /// True while the shown value is only a starting point: the first key typed
+  /// replaces it (so typing 50 in rupee mode gives ₹50, not ₹4450).
+  bool _fresh = true;
+
   @override
   void initState() {
     super.initState();
@@ -36,6 +40,10 @@ class _KeypadDialogState extends State<KeypadDialog> {
 
   void _onKeyPress(String key) {
     setState(() {
+      if (_fresh) {
+        _inputBuffer = '';
+        _fresh = false;
+      }
       if (key == '.') {
         // Disallow decimal point for packed items in quantity mode
         if (!widget.item.isLoose && !_isRupeeMode) return;
@@ -65,6 +73,11 @@ class _KeypadDialogState extends State<KeypadDialog> {
 
   void _onBackspace() {
     setState(() {
+      if (_fresh) {
+        _inputBuffer = '';
+        _fresh = false;
+        return;
+      }
       if (_inputBuffer.isNotEmpty) {
         _inputBuffer = _inputBuffer.substring(0, _inputBuffer.length - 1);
       }
@@ -83,6 +96,7 @@ class _KeypadDialogState extends State<KeypadDialog> {
     if (updated <= Decimal.fromInt(999999)) {
       setState(() {
         _inputBuffer = updated.toString();
+        _fresh = false;
       });
     }
   }
@@ -142,14 +156,16 @@ class _KeypadDialogState extends State<KeypadDialog> {
                 children: [
                   Expanded(
                     child: Text(
-                      widget.item.nameSnapshotEn,
+                      widget.hindi && (widget.item.nameSnapshotHi?.isNotEmpty ?? false)
+                          ? widget.item.nameSnapshotHi!
+                          : widget.item.nameSnapshotEn,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700),
                     ),
                   ),
                   Text(
-                    '₹${widget.item.rate}/${widget.item.unit}',
+                    '₹${widget.item.rate}/${widget.hindi ? AppStrings.unitName(AppLanguage.hi, widget.item.unit) : widget.item.unit}',
                     style: const TextStyle(color: AppColors.accent, fontSize: 14, fontWeight: FontWeight.w800),
                   ),
                 ],
@@ -170,12 +186,15 @@ class _KeypadDialogState extends State<KeypadDialog> {
                     children: [
                       Expanded(
                         child: _modeButton(
-                          label: widget.hindi ? 'वजन से (${widget.hindi ? AppStrings.unitName(AppLanguage.hi, widget.item.unit) : widget.item.unit})' : 'By Weight (${widget.item.unit})',
+                          label: widget.hindi
+                              ? 'वजन से (${widget.hindi ? AppStrings.unitName(AppLanguage.hi, widget.item.unit) : widget.item.unit})'
+                              : 'By Weight (${widget.item.unit})',
                           isSelected: !_isRupeeMode,
                           onTap: () {
                             setState(() {
                               _isRupeeMode = false;
                               _inputBuffer = widget.item.qty.toString();
+                              _fresh = true;
                             });
                           },
                         ),
@@ -188,6 +207,7 @@ class _KeypadDialogState extends State<KeypadDialog> {
                             setState(() {
                               _isRupeeMode = true;
                               _inputBuffer = (widget.item.qty * widget.item.rate).round().toString();
+                              _fresh = true;
                             });
                           },
                         ),
@@ -216,8 +236,13 @@ class _KeypadDialogState extends State<KeypadDialog> {
                       textBaseline: TextBaseline.alphabetic,
                       children: [
                         Text(
-                          _isRupeeMode ? (widget.hindi ? 'कितने ₹ का:' : 'Enter ₹ Amount:') : (widget.hindi ? 'मात्रा (${widget.hindi ? AppStrings.unitName(AppLanguage.hi, widget.item.unit) : widget.item.unit}):' : 'Quantity (${widget.item.unit}):'),
-                          style: const TextStyle(fontSize: 13, color: AppColors.textSecondary, fontWeight: FontWeight.w600),
+                          _isRupeeMode
+                              ? (widget.hindi ? 'कितने ₹ का:' : 'Enter ₹ Amount:')
+                              : (widget.hindi
+                                  ? 'मात्रा (${widget.hindi ? AppStrings.unitName(AppLanguage.hi, widget.item.unit) : widget.item.unit}):'
+                                  : 'Quantity (${widget.item.unit}):'),
+                          style: const TextStyle(
+                              fontSize: 13, color: AppColors.textSecondary, fontWeight: FontWeight.w600),
                         ),
                         Text(
                           _inputBuffer.isEmpty ? '0' : _inputBuffer,
@@ -235,16 +260,19 @@ class _KeypadDialogState extends State<KeypadDialog> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          _isRupeeMode
-                              ? '${widget.hindi ? 'वजन' : 'Derived Qty'}: ${MoneyUtils.formatQuantity(previewQty, widget.hindi ? AppStrings.unitName(AppLanguage.hi, widget.item.unit) : widget.item.unit)}'
-                              : '${widget.hindi ? 'कुल दाम' : 'Total Price'}: ₹${previewAmount.toStringAsFixed(2)}',
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.success,
+                        Flexible(
+                          child: Text(
+                            _isRupeeMode
+                                ? '${widget.hindi ? 'वजन' : 'Derived Qty'}: ${MoneyUtils.formatQuantity(previewQty, widget.hindi ? AppStrings.unitName(AppLanguage.hi, widget.item.unit) : widget.item.unit)}'
+                                : '${widget.hindi ? 'कुल दाम' : 'Total Price'}: ₹${previewAmount.toStringAsFixed(2)}',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.success,
+                            ),
                           ),
                         ),
+                        const SizedBox(width: 6),
                         if (!_isRupeeMode)
                           Text(
                             '₹${rate.toStringAsFixed(1)} × $previewQty',
@@ -279,7 +307,8 @@ class _KeypadDialogState extends State<KeypadDialog> {
                         foregroundColor: AppColors.textSecondary,
                       ),
                       onPressed: () => Navigator.of(context).pop(),
-                      child: Text(widget.hindi ? 'रद्द करें' : 'Cancel', style: const TextStyle(fontWeight: FontWeight.w700)),
+                      child: Text(widget.hindi ? 'रद्द करें' : 'Cancel',
+                          style: const TextStyle(fontWeight: FontWeight.w700)),
                     ),
                   ),
                   const SizedBox(width: 10),

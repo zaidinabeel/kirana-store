@@ -9,6 +9,8 @@ import '../../../core/db/app_database.dart';
 import '../../../shared/widgets/app_header.dart';
 import '../../../shared/widgets/discard_dialog.dart';
 import '../../inventory/domain/product_model.dart';
+import '../../inventory/state/inventory_notifier.dart';
+import '../../../core/db/seed_data.dart';
 import '../../inventory/presentation/widgets/barcode_scanner_modal.dart';
 import '../../inventory/presentation/widgets/quick_add_product_sheet.dart';
 import '../domain/cart_item.dart';
@@ -28,7 +30,7 @@ class BillingScreen extends ConsumerStatefulWidget {
   ConsumerState<BillingScreen> createState() => _BillingScreenState();
 }
 
-class _BillingScreenState extends ConsumerState<BillingScreen> {
+class _BillingScreenState extends ConsumerState<BillingScreen> with WidgetsBindingObserver {
   final TextEditingController _searchController = TextEditingController();
   List<Product> _searchResults = [];
   List<Product> _quickLooseItems = [];
@@ -39,17 +41,29 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadQuickLooseItems();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _searchController.dispose();
     super.dispose();
   }
 
+  /// Keyboard opened or closed: rebuild so the total bar hides/shows.
+  @override
+  void didChangeMetrics() {
+    if (mounted) setState(() {});
+  }
+
+  /// Close the keyboard before a dialog, so it doesn't pop back up afterwards.
+  void _dropKeyboard() => FocusManager.instance.primaryFocus?.unfocus();
+
   Future<void> _loadQuickLooseItems() async {
     final db = ref.read(databaseProvider);
+    await SeedData.ensureSeeded(db);
     final loose =
         await (db.select(db.products)..where((p) => p.itemType.equals('loose') & p.isActive.equals(true))).get();
     if (mounted) {
@@ -86,6 +100,7 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
   }
 
   void _openBarcodeScanner() {
+    _dropKeyboard();
     showDialog(
       context: context,
       builder: (ctx) => BarcodeScannerModal(
@@ -134,6 +149,7 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
   }
 
   void _openKeypadDialog(CartItem item) {
+    _dropKeyboard();
     showDialog(
       context: context,
       builder: (ctx) => KeypadDialog(
@@ -150,6 +166,7 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
   }
 
   void _addLooseItemDirectly(Product product) {
+    _dropKeyboard();
     ref.read(billingProvider.notifier).addProduct(product);
     final cartItems = ref.read(billingProvider).items;
     final addedItem = cartItems.firstWhere((it) => it.productId == product.id);
@@ -157,6 +174,7 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
   }
 
   void _openLooseItemSearchModal() {
+    _dropKeyboard();
     final searchCtrl = TextEditingController();
     List<Product> filteredLoose = List.from(_quickLooseItems);
 
@@ -339,6 +357,7 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
   }
 
   void _showPaymentModal() {
+    _dropKeyboard();
     final billingState = ref.read(billingProvider);
     if (billingState.items.isEmpty) return;
 
@@ -377,6 +396,9 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Items added or replaced (setup, new product): refresh the quick loose-item buttons.
+    ref.listen<int>(dataVersionProvider, (_, __) => _loadQuickLooseItems());
+    ref.listen(inventoryProvider.select((s) => s.products.length), (_, __) => _loadQuickLooseItems());
     final lang = ref.watch(localeProvider);
     final billingState = ref.watch(billingProvider);
     final calc = billingState.calculation;

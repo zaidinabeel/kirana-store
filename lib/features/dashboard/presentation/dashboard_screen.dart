@@ -64,6 +64,8 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
     if (!mounted) return;
     if (settings[SettingKeys.onboarded] != '1') {
       await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OnboardingScreen()));
+      // Setup may have added or removed sample data: refresh Home's numbers.
+      if (mounted) ref.read(dataVersionProvider.notifier).state++;
     }
     // Daily automatic backup into phone storage (Documents/KiranaStore/Backups).
     if (!kIsWeb) {
@@ -163,6 +165,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
   Future<void> _loadDashboardDataUnsafe() async {
     final db = ref.read(databaseProvider);
+    await SeedData.ensureSeeded(db);
 
     // Same rules as the reports screen (khata "you gave" entries are not sales).
     final today = await ReportService.build(db, rangeFor(ReportPeriod.today, DateTime.now()));
@@ -192,6 +195,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<int>(dataVersionProvider, (_, __) {
+      _loadDashboardData();
+      ref.read(inventoryProvider.notifier).loadCatalog();
+    });
     final lang = ref.watch(localeProvider);
     final invState = ref.watch(inventoryProvider);
     final lowStockItems = invState.products.where((p) => p.product.stockQty <= p.product.reorderLevel).toList();
@@ -467,10 +474,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                 ),
                               ),
                             ),
-                            Text(
-                              AppStrings.billsCount(lang, _recentInvoices.length),
-                              style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
-                            ),
                           ],
                         ),
                         const SizedBox(height: 10),
@@ -493,11 +496,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                             ),
                           )
                         else
-                          Container(
-                            decoration: BoxDecoration(
-                              color: AppColors.surface,
+                          Material(
+                            // Material (not a coloured Container) so tapping a bill shows a ripple.
+                            color: AppColors.surface,
+                            clipBehavior: Clip.antiAlias,
+                            shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: AppColors.divider),
+                              side: const BorderSide(color: AppColors.divider),
                             ),
                             child: ListView.separated(
                               shrinkWrap: true,
@@ -514,12 +519,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                   dense: true,
                                   title: Row(
                                     children: [
-                                      Text(
-                                        '${lang == AppLanguage.hi ? "बिल" : "Bill"} #${inv.invoiceNo}${inv.invoiceType == 'gst' ? ' (GST)' : ''}',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.w800,
-                                          decoration: isVoid ? TextDecoration.lineThrough : null,
-                                          color: isVoid ? AppColors.textMuted : AppColors.textPrimary,
+                                      Flexible(
+                                        child: Text(
+                                          '${lang == AppLanguage.hi ? "बिल" : "Bill"} #${inv.invoiceNo}${inv.invoiceType == 'gst' ? ' (GST)' : ''}',
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.w800,
+                                            decoration: isVoid ? TextDecoration.lineThrough : null,
+                                            color: isVoid ? AppColors.textMuted : AppColors.textPrimary,
+                                          ),
                                         ),
                                       ),
                                       if (isVoid) ...[
@@ -530,14 +538,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                             color: AppColors.alertLight,
                                             borderRadius: BorderRadius.circular(4),
                                           ),
-                                          child: const Text('VOID',
-                                              style: TextStyle(
+                                          child: Text(lang == AppLanguage.hi ? 'रद्द' : 'VOID',
+                                              style: const TextStyle(
                                                   fontSize: 9, color: AppColors.alert, fontWeight: FontWeight.w800)),
                                         ),
                                       ],
                                     ],
                                   ),
-                                  subtitle: Text('$timeStr • ${inv.paymentMode.toUpperCase()}'),
+                                  subtitle:
+                                      Text('$timeStr • ${_paymentLabel(inv.paymentMode, lang == AppLanguage.hi)}'),
                                   trailing: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
@@ -651,5 +660,22 @@ class _LoadErrorView extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+String _paymentLabel(String mode, bool hindi) {
+  switch (mode) {
+    case 'cash':
+      return hindi ? 'नकद' : 'Cash';
+    case 'upi':
+      return 'UPI';
+    case 'card':
+      return hindi ? 'कार्ड' : 'Card';
+    case 'credit':
+      return hindi ? 'उधार' : 'Udhaar';
+    case 'split':
+      return hindi ? 'मिक्स' : 'Split';
+    default:
+      return mode;
   }
 }

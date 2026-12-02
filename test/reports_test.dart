@@ -5,6 +5,7 @@ import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kirana_store/core/db/app_database.dart';
+import 'package:kirana_store/core/db/seed_data.dart';
 import 'package:kirana_store/core/security/pin_lock.dart';
 import 'package:kirana_store/features/reports/report_service.dart';
 import 'package:path/path.dart' as p;
@@ -204,5 +205,28 @@ void main() {
       expect(PinLockStore.isValidPin('12345'), isFalse);
       expect(() => store.setPin('12'), throwsArgumentError);
     });
+  });
+
+  test('sample data has a week of sales; "start empty" removes all of it', () async {
+    final db = AppDatabase.inMemory();
+    addTearDown(db.close);
+    await SeedData.populate(db);
+
+    final week = await ReportService.build(db, rangeFor(ReportPeriod.thisWeek, DateTime.now()));
+    final last7 = await ReportService.build(
+        db, DateRange(DateTime.now().subtract(const Duration(days: 7)), DateTime.now().add(const Duration(days: 1))));
+    expect(last7.billCount, greaterThan(30));
+    expect(last7.grossProfit, greaterThan(0));
+    expect(last7.profitIsPartial, isFalse); // every sample item has a purchase price
+    expect(week.daily.every((d) => !d.key.isAfter(DateTime.now())), isTrue);
+    final today = await ReportService.build(db, rangeFor(ReportPeriod.today, DateTime.now()));
+    expect(today.billCount, 6);
+
+    await SeedData.clearSampleData(db);
+    final after = await ReportService.build(
+        db, DateRange(DateTime.now().subtract(const Duration(days: 40)), DateTime.now().add(const Duration(days: 1))));
+    expect(after.billCount, 0);
+    expect(after.expenses, 0);
+    expect(await db.select(db.products).get(), isEmpty);
   });
 }

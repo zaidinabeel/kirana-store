@@ -267,7 +267,7 @@ class _ReportBody extends ConsumerWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(data.topItems[i].name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                            Text(data.topItems[i].displayName(hi), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
                             Text(
                               '${_qty(data.topItems[i].qty)} ${AppStrings.unitName(lang, data.topItems[i].unit)}',
                               style: const TextStyle(color: AppColors.textSecondary),
@@ -446,6 +446,8 @@ class _DailyBars extends StatelessWidget {
                               : (e.key.day == 1 || e.key.day % 5 == 0 ? '${e.key.day}' : ''),
                           style: const TextStyle(fontSize: 11),
                           maxLines: 1,
+                          softWrap: false,
+                          overflow: TextOverflow.visible, // "15" may be wider than a thin bar
                         ),
                       ],
                     ),

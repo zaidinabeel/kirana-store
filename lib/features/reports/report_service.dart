@@ -35,10 +35,15 @@ DateRange rangeFor(ReportPeriod period, DateTime now) {
 
 class ItemSales {
   final String name;
+
+  /// Hindi name of the product, when saved.
+  String? nameHi;
   final String unit;
   double qty;
   double revenue;
   ItemSales(this.name, this.unit, this.qty, this.revenue);
+
+  String displayName(bool hindi) => hindi && (nameHi?.trim().isNotEmpty ?? false) ? nameHi! : name;
 }
 
 class ReportData {
@@ -147,6 +152,14 @@ class ReportService {
       final entry = items.putIfAbsent(key, () => ItemSales(line.nameSnapshot, line.unit, 0, 0));
       entry.qty += line.qty;
       entry.revenue += netLine;
+    }
+    // Attach Hindi names for the best sellers.
+    final productIds = items.keys.toList();
+    if (productIds.isNotEmpty) {
+      final named = await (db.select(db.products)..where((p) => p.id.isIn(productIds))).get();
+      for (final p in named) {
+        items[p.id]?.nameHi = p.nameHi;
+      }
     }
     final top = items.values.toList()..sort((a, b) => b.revenue.compareTo(a.revenue));
 

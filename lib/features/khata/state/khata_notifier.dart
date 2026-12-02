@@ -184,7 +184,7 @@ class KhataNotifier extends StateNotifier<KhataState> {
     }
   }
 
-  Future<CustomerLedgerData> getCustomerLedgerData(String customerId) async {
+  Future<CustomerLedgerData> getCustomerLedgerData(String customerId, {bool hindi = false}) async {
     final customer = await (db.select(db.customers)..where((c) => c.id.equals(customerId))).getSingle();
     final List<LedgerEntry> entries = [];
 
@@ -199,8 +199,8 @@ class KhataNotifier extends StateNotifier<KhataState> {
           timestamp: customer.createdAt,
           debitAmount: isDebit ? opBal : Decimal.zero,
           creditAmount: !isDebit ? -opBal : Decimal.zero,
-          title: isDebit ? 'Opening Due Balance' : 'Opening Advance Balance',
-          subtitle: 'Initial ledger balance',
+          title: isDebit ? (hindi ? 'पुराना बकाया' : 'Opening Due Balance') : (hindi ? 'पुरानी जमा राशि' : 'Opening Advance Balance'),
+          subtitle: hindi ? 'खाता खोलते समय' : 'Initial ledger balance',
         ),
       );
     }
@@ -214,7 +214,7 @@ class KhataNotifier extends StateNotifier<KhataState> {
       // Fetch line items for this invoice
       final items = await (db.select(db.invoiceItems)..where((it) => it.invoiceId.equals(inv.id))).get();
       final itemNames = items.map((it) => it.nameSnapshot).toList();
-      final itemsSummary = itemNames.isNotEmpty ? itemNames.join(', ') : 'Credit Sale';
+      final itemsSummary = itemNames.isNotEmpty ? itemNames.join(', ') : (hindi ? 'उधार बिक्री' : 'Credit Sale');
 
       entries.add(
         LedgerEntry(
@@ -223,7 +223,7 @@ class KhataNotifier extends StateNotifier<KhataState> {
           timestamp: inv.createdAt,
           debitAmount: MoneyUtils.parse(inv.amountDue),
           creditAmount: Decimal.zero,
-          title: 'Bill #${inv.invoiceNo}',
+          title: '${hindi ? 'बिल' : 'Bill'} #${inv.invoiceNo}',
           subtitle: itemsSummary,
           refId: inv.id,
           items: itemNames,
@@ -243,10 +243,14 @@ class KhataNotifier extends StateNotifier<KhataState> {
           timestamp: pay.createdAt,
           debitAmount: Decimal.zero,
           creditAmount: MoneyUtils.parse(pay.amount),
-          title: 'Payment Received ($modeStr)',
+          title: hindi
+              ? 'पैसे मिले (${modeStr == 'UPI' ? 'UPI' : 'नकद'})'
+              : 'Payment Received ($modeStr)',
           subtitle: pay.note != null && pay.note!.isNotEmpty
               ? pay.note!
-              : (modeStr == 'UPI' ? 'UPI Online Payment' : 'Cash Received'),
+              : (modeStr == 'UPI'
+                  ? (hindi ? 'UPI से मिला' : 'UPI Online Payment')
+                  : (hindi ? 'नकद मिला' : 'Cash Received')),
           refId: pay.id,
         ),
       );
